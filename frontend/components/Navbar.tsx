@@ -2,21 +2,30 @@
 
 import { useRouter } from "next/navigation";
 import { LinkButton } from "./buttons/LinkButton"
+import Logo from "./Logo";
 
-export default function Appbar() {
+export default function Navbar() {
     const router = useRouter();
 
-    return <div className="flex justify-between border-b border-slate-400 p-5">
-        <div className="text-3xl font-semibold bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 inline-block text-transparent bg-clip-text">
-            _rapidflow
-        </div>
-        <div className="text-sm text-slate-400 hover:text-slate-300 hover:underline flex cursor-pointer">
-            <LinkButton onClick={() => {
-                router.push("/contact-sales")
-            }}>Contact Sales</LinkButton>
-            <div className="content-center">
-                <svg className="border rounded-full border-violet-500" fill="none" height="28" viewBox="0 0 24 24" width="28" xmlns="http://www.w3.org/2000/svg"><g fill="#292d32"><path d="m12 22.01c5.5228 0 10-4.4771 10-10 0-5.52284-4.4772-9.99999-10-9.99999-5.52285 0-10 4.47715-10 9.99999 0 5.5229 4.47715 10 10 10z" opacity=".4" /><path d="m12 6.93994c-2.07 0-3.75 1.68-3.75 3.74996 0 2.03 1.59 3.68 3.7 3.74h.09.07.02c2.02-.07 3.61-1.71 3.62-3.74 0-2.06996-1.68-3.74996-3.75-3.74996z" /><path d="m18.7807 19.36c-1.78 1.64-4.16 2.65-6.78 2.65s-5-1.01-6.78-2.65c.24-.91.89-1.74 1.84-2.38 2.73-1.82 7.17-1.82 9.88 0 .96.64 1.6 1.47 1.84 2.38z" /></g></svg>
+    return <header className="sticky top-0 z-40 h-16 border-b border-white/5 bg-background/70 backdrop-blur-xl">
+        <div className="flex h-full items-center justify-between px-6">
+            <div className="flex items-center gap-8">
+                <Logo />
+                <nav className="hidden items-center gap-1 sm:flex">
+                    <LinkButton onClick={() => router.push("/zaps")}>Zaps</LinkButton>
+                </nav>
             </div>
+            <button
+                type="button"
+                aria-label="Account"
+                onClick={() => { localStorage.removeItem("token"); router.push("/login"); }}
+                title="Log out"
+                className="grid size-9 place-items-center rounded-full bg-brand-500 text-[#1a0f05] ring-2 ring-white/10 transition hover:ring-brand-400/60"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-5">
+                    <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clipRule="evenodd" />
+                </svg>
+            </button>
         </div>
-    </div>
+    </header>
 }

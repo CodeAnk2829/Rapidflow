@@ -1,36 +1,35 @@
 import { ReactNode } from "react";
 
-export default function CustomNode({ children, title, index, onClick }: {
+export default function CustomNode({ children, title, index, onClick, selected = false }: {
     children: ReactNode,
     title: string,
     index: number
     onClick: () => void
+    selected?: boolean
 }) {
-    return <div className="hover:cursor-pointer border-violet-500 rounded-md" onClick={onClick}>
-        <div className="text-slate-300 text-start text-md flex justify-between">
-            <button className="p-1 font-normal bg-gradient-to-r from-violet-700 to-purple-800 rounded-lg m-4">
-                <div className="flex">
-                    <div className="content-center px-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="violet" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" className="size-5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
-                        </svg>
+    const isTrigger = index === 1;
 
-                    </div>
-
-                    <div className="pr-2">
-                        {title}
-                    </div>
+    return <button
+        type="button"
+        onClick={onClick}
+        className={`group w-[460px] cursor-pointer rounded-2xl border p-4 text-start shadow-card backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400/60 hover:shadow-lift ${selected ? "border-brand-400/40 bg-surface-raised" : "border-white/10 bg-surface-raised/90"}`}
+    >
+        <div className="flex items-center gap-4">
+            <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${selected ? "bg-brand-500 text-[#1a0f05]" : "bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-400/30"}`}>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" className="size-5">
+                    <path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.7L13.5 2Z" />
+                </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    {index}. {isTrigger ? "Trigger" : "Action"}
                 </div>
-            </button>
-        </div>
-        <div className="flex ml-3">
-            <div className="text-slate-400">
-                {index}.
+                <div className="truncate text-base font-semibold text-white">{title}</div>
+                <div className="truncate text-sm text-slate-400">{children}</div>
             </div>
-            <div className="text-slate-600 text-start px-4 pb-2">
-                {children}
-            </div>
-
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-5 shrink-0 text-slate-600 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-300">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+            </svg>
         </div>
-    </div>
+    </button>
 }

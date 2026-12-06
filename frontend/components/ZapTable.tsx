@@ -1,77 +1,46 @@
 import { useRouter } from "next/navigation"
 import Icons from "./Icons"
-
-interface Zap {
-    "id": string,
-    "name": string,
-    "userId": number
-    "trigger": {
-        "type": {
-            "id": string,
-            "name": string
-        }
-    },
-    "actions": {
-        "id": string,
-        "actionId": string,
-        "sortingOrder": number,
-        "type": {
-            "name": string
-        }
-    }[]
-}
+import { Zap } from "@/types/zap"
 
 export default function ZapTable({ zaps }: {
     zaps: Zap[]
 }) {
     const router = useRouter();
 
-    return <div className="flex justify-center">
-        <div className="w-full max-w-screen-lg md:max-w-screen-2xl p-6">
-
-            <table className="table-auto w-full">
-                <thead>
-                    <tr>
-                        <th className="text-start p-3 border-b border-slate-400">Name</th>
-                        <th className="text-start p-3 border-b border-slate-400">Apps</th>
-                        <th className="text-start p-3 border-b border-slate-400">Location</th>
-                        <th className="text-start p-3 border-b border-slate-400">Last modified</th>
-                        <th className="text-start p-3 border-b border-slate-400">Status</th>
-                        <th className="text-start p-3 border-b border-slate-400">Owner</th>
-                        <th className="text-start p-3 border-b border-slate-400"></th>
+    return <div className="overflow-x-auto rounded-2xl border border-white/10 bg-surface/80 shadow-card">
+        <table className="w-full min-w-[420px] table-auto text-sm">
+            <thead>
+                <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-500">
+                    <th className="px-6 py-4 text-start font-medium">Name</th>
+                    <th className="px-6 py-4 text-start font-medium">Apps</th>
+                </tr>
+            </thead>
+            <tbody>
+                {zaps.map((zap) => {
+                    return <tr
+                        key={zap.id}
+                        onClick={() => router.push(`/zap/${zap.id}`)}
+                        className="group cursor-pointer border-b border-white/5 transition-colors last:border-0 hover:bg-white/[0.03]"
+                    >
+                        <td className="px-6 py-4">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-500/10 text-brand-300 ring-1 ring-brand-400/20">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" className="size-4">
+                                        <path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.7L13.5 2Z" />
+                                    </svg>
+                                </span>
+                                <span title={zap.name} className="max-w-[28ch] truncate font-medium text-white transition-colors group-hover:text-brand-300 sm:max-w-[40ch]">{zap.name}</span>
+                            </div>
+                        </td>
+                        <td className="px-6 py-4">
+                            <Icons
+                                trigger={zap.trigger?.type?.name ?? "Trigger"}
+                                actions={(zap.actions ?? []).map((a) => a.type?.name ?? "Action")}
+                            />
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {zaps.map((zap, key) => {
-                        return <tr key={key}>
-                            <td className="p-3 border-b border-slate-400">
-                                <div className="flex">
-                                    <div className="content-center text-purple-700">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="violet" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" className="size-5">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
-                                        </svg>
-                                    </div>
-                                    <div className="pl-1">
-                                        <button className="hover:underline" onClick={() => {
-                                            router.push(`/zap/${zap.id}`)
-                                        }}>{zap.name}</button>
-                                    </div>
-                                </div>
-                            </td>
-                            <td className="p-3 border-b border-slate-400">
-                                <Icons trigger="Webhooks" actions={["Email"]} />
-                            </td>
-                            <td className="p-3 border-b border-slate-400">1961</td>
-                            <td className="p-3 border-b border-slate-400">1961</td>
-                            <td className="p-3 border-b border-slate-400">running</td>
-                            <td className="p-3 border-b border-slate-400">owner-image</td>
-                            <td className="p-3 border-b border-slate-400">...</td>
-                        </tr>
-                    })}
-
-
-                </tbody>
-            </table>
-        </div>
+                })}
+            </tbody>
+        </table>
     </div>
 }

@@ -3,28 +3,20 @@
 import { useRouter } from "next/navigation";
 import { LinkButton } from "./buttons/LinkButton"
 import { PrimaryButton } from "./buttons/PrimaryButton";
+import Logo from "./Logo";
 
 export default function Appbar() {
     const router = useRouter();
 
-    return <div className="flex justify-between border-b border-slate-400 p-5">
-        <div className="text-3xl font-semibold bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 inline-block text-transparent bg-clip-text">
-            _rapidflow
+    return <header className="sticky top-0 z-40 border-b border-white/5 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+            <Logo />
+            <nav className="flex items-center gap-1">
+                <LinkButton onClick={() => router.push("/login")}>Log in</LinkButton>
+                <PrimaryButton size="sm" styles="ml-2" onClick={() => router.push("/signup")}>
+                    Sign up
+                </PrimaryButton>
+            </nav>
         </div>
-        <div className="text-sm text-slate-400 flex cursor-pointer">
-            <LinkButton onClick={() => {
-                router.push("/contact-sales")
-            }}>Contact Sales</LinkButton>
-
-            <LinkButton onClick={() => {
-                router.push("/login")
-            }}>Log in</LinkButton>
-
-            <div className="px-4 content-center">
-                <PrimaryButton styles={"bg-purple-700 px-5 py-2"} onClick={() => {
-                    router.push("/signup")
-                }}>Sign up</PrimaryButton>
-            </div>
-        </div>
-    </div>
+    </header>
 }

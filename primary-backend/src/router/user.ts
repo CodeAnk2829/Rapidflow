@@ -3,13 +3,16 @@ import { authMiddleware } from "../middleware";
 import { SigninSchema, SignupSchema } from "../types";
 import { client } from "../db";
 import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 import { JWT_SECRET } from "../config";
 
 const router = Router();
 
+const BCRYPT_ROUNDS = 10;
+const isBcryptHash = (value: string) => /^\$2[aby]\$/.test(value);
+
 router.post("/signup", async (req, res) => {
     const body = req.body; // username, password, name
-    console.log("signup with ", body);
     const parseData = SignupSchema.safeParse(body);
 
     try {
@@ -33,7 +36,7 @@ router.post("/signup", async (req, res) => {
         const user = await client.user.create({
             data: {
                 email: parseData.data.username,
-                password: parseData.data.password,
+                password: await bcrypt.hash(parseData.data.password, BCRYPT_ROUNDS),
                 name: parseData.data.name,
             },
             select: {
@@ -44,9 +47,6 @@ router.post("/signup", async (req, res) => {
         if(!user) {
             throw new Error("Registration failed due to some unwanted error.")
         }
-
-        console.log(user.id);
-        console.log(JWT_SECRET);
 
         const token = jwt.sign({
             id: user.id
@@ -71,7 +71,6 @@ router.post("/signup", async (req, res) => {
 
 router.post("/signin", async (req, res) => {
     const body = req.body;
-    console.log(body);
     const parseData = SigninSchema.safeParse(body);
 
     try {
@@ -80,19 +79,28 @@ router.post("/signin", async (req, res) => {
         }
     
         const user = await client.user.findFirst({
-            where: {
-                AND: [{
-                        email: parseData.data.username,
-                    }, {
-                        password: parseData.data.password
-                    }]
-            },
-        })
-    
-        if(!user) {
+            where: { email: parseData.data.username },
+        });
+
+        const submitted = parseData.data.password;
+        let valid = false;
+        if (user) {
+            if (isBcryptHash(user.password)) {
+                valid = await bcrypt.compare(submitted, user.password);
+            } else if (user.password === submitted) {
+                // Legacy plaintext account: accept once, then upgrade to a hash.
+                valid = true;
+                await client.user.update({
+                    where: { id: user.id },
+                    data: { password: await bcrypt.hash(submitted, BCRYPT_ROUNDS) }
+                });
+            }
+        }
+
+        if (!user || !valid) {
             throw new Error("Incorrect Username or Password")
         }
-        
+
         // send jwt token
         const token = jwt.sign({
             id: user.id

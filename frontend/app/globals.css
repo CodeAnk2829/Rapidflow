@@ -3,25 +3,101 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #09090f;
+  --foreground: #ededf2;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0E0E0E;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(255, 138, 31, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #ffae5c;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-white/5;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite];
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+/* ---------- React Flow (zap editor) ---------- */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: #7c3aed;
+  --xy-edge-stroke-width-default: 2;
+  --xy-controls-button-background-color-default: #171722;
+  --xy-controls-button-background-color-hover-default: #232334;
+  --xy-controls-button-color-default: #c4b5fd;
+  --xy-controls-button-border-color-default: rgba(255, 255, 255, 0.08);
+}
+
+.react-flow__node-default {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  width: auto;
+  text-align: left;
+}
+
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: #ff8a1f;
+  border: 2px solid #09090f;
+}
+
+.react-flow__controls {
+  @apply overflow-hidden rounded-xl border border-white/10 shadow-card;
+}
+
+.react-flow__attribution {
+  background: transparent !important;
+  opacity: 0.4;
+}
+
+.react-flow__edge-path {
+  stroke-dasharray: 6 6;
+  animation: dash 1s linear infinite;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
