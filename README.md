@@ -49,16 +49,22 @@ Intended users:
 
 ## Architecture
 
-Rapidflow is a monorepo of five independently deployable services:
+Rapidflow is a pnpm-workspaces monorepo of five independently deployable services plus shared packages:
 
 ```
 Rapidflow/
-├── frontend/          # Next.js web app: landing page, auth, zap editor, dashboard
-├── primary-backend/   # REST API: users, zaps, available triggers/actions   (port 8080)
-├── hooks/             # Webhook ingestion service                           (port 5001)
-├── processor/         # Outbox processor: moves pending runs from Postgres to Kafka
-└── worker/            # Kafka consumer: executes zap actions
+├── apps/
+│   ├── frontend/          # Next.js web app: landing page, auth, zap editor, dashboard
+│   ├── primary-backend/   # REST API: users, zaps, available triggers/actions   (port 8080)
+│   ├── hooks/             # Webhook ingestion service                           (port 5001)
+│   ├── processor/         # Outbox processor: moves pending runs from Postgres to Kafka
+│   └── worker/            # Kafka consumer: executes zap actions
+└── packages/
+    ├── db/                # @rapidflow/db: the single Prisma schema, migrations and client
+    └── kafka/             # @rapidflow/kafka: shared Kafka client factory and topic name
 ```
+
+All database schema changes happen in `packages/db` only.
 
 ### System diagram
 
@@ -135,9 +141,9 @@ Authenticated requests send `Authorization: Bearer <token>`.
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 18+ and [pnpm](https://pnpm.io)
 - PostgreSQL
-- Apache Kafka reachable at `localhost:9092`
+- Apache Kafka (default `localhost:9092`, configurable with `KAFKA_BROKERS`)
 
 ### 1. Start Kafka and create the topic
 
@@ -150,42 +156,32 @@ docker exec -it kafka /opt/kafka/bin/kafka-topics.sh \
 
 ### 2. Configure environment variables
 
-Each backend service (`primary-backend`, `hooks`, `processor`, `worker`) needs a `.env`:
+Every app and `packages/db` has a `.env.example`. Copy each one to `.env` (`.env.local` for the frontend) and fill in real values:
 
-```env
-DATABASE_URL="postgresql://user:password@localhost:5432/rapidflow"
-```
+| Location | Variables |
+|---|---|
+| `packages/db/.env` | `DATABASE_URL` (used by the Prisma CLI) |
+| `apps/primary-backend/.env` | `DATABASE_URL`, `JWT_SECRET` |
+| `apps/hooks/.env` | `DATABASE_URL` |
+| `apps/processor/.env` | `DATABASE_URL`, `KAFKA_BROKERS` |
+| `apps/worker/.env` | `KAFKA_BROKERS` |
+| `apps/frontend/.env.local` | `NEXT_PUBLIC_URL` |
 
-`primary-backend/.env` also needs:
-
-```env
-JWT_SECRET="replace-with-a-strong-secret"
-```
-
-`frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_URL="http://localhost:8080"
-```
-
-### 3. Install, migrate, and run
+### 3. Install, migrate, build, and run
 
 ```bash
-# API server
-cd primary-backend && npm install && npx prisma migrate dev && npm start
+pnpm install          # installs every workspace
+pnpm db:deploy        # applies migrations from packages/db
+pnpm build            # builds packages first, then all apps
 
-# Webhook service
-cd hooks && npm install && npx prisma generate && npm start
-
-# Outbox processor
-cd processor && npm install && npx prisma generate && npm start
-
-# Worker
-cd worker && npm install && npm start
-
-# Frontend (http://localhost:3000)
-cd frontend && npm install && npm run dev
+pnpm start:backend    # API server
+pnpm start:hooks      # webhook service
+pnpm start:processor  # outbox processor
+pnpm start:worker     # worker
+pnpm dev:frontend     # frontend (http://localhost:3000)
 ```
+
+To change the schema, edit `packages/db/prisma/schema.prisma` and run `pnpm db:migrate`.
 
 Seed the `AvailableTriggers` and `AvailableActions` tables (for example a `Webhook` trigger and `Email` / `Slack` actions) so they appear in the editor.
 
@@ -223,7 +219,7 @@ Rapidflow is under active development.
 - [ ] Real action executors in the worker (email, Slack, HTTP request)
 - [ ] Per-action metadata (recipient, message templates using trigger payload)
 - [ ] Zap run history and status in the dashboard
-- [ ] Shared Prisma schema package across services
+- [x] Shared Prisma schema package across services
 - [ ] Docker Compose for one-command local setup
 
 ---

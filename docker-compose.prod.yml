@@ -1,0 +1,47 @@
+# Production overrides for EC2. Use via:  ./scripts/prod.sh up -d --build
+#  - Caddy is the only container reachable from the internet (80/443)
+#  - every other published port is removed
+#  - the frontend is not started (it is deployed on Vercel)
+#  - real secrets are required from .env
+
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}
+
+  kafka:
+    ports: !reset []
+
+  primary-backend:
+    ports: !reset []
+    environment:
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN to your Vercel URL in .env}
+
+  hooks:
+    ports: !reset []
+
+  frontend:
+    profiles: ["local-only"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in .env}
+      HOOKS_DOMAIN: ${HOOKS_DOMAIN:?Set HOOKS_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - primary-backend
+      - hooks
+
+volumes:
+  caddy_data:
+  caddy_config:
