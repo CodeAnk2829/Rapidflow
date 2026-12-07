@@ -44,6 +44,7 @@ Intended users:
 | Database | PostgreSQL with Prisma ORM |
 | Messaging | Apache Kafka (via `kafkajs`) |
 | Patterns | Transactional outbox, at-least-once delivery with manual offset commits |
+| Infrastructure | Docker Compose, Caddy (automatic HTTPS), pnpm workspaces |
 
 ---
 
@@ -65,6 +66,8 @@ Rapidflow/
 ```
 
 All database schema changes happen in `packages/db` only.
+
+Docker setup at the repo root: `docker-compose.yml` (full local stack), `docker-compose.prod.yml` (production overrides), `Caddyfile` (HTTPS routing), and a `Dockerfile` in each app.
 
 ### System diagram
 
@@ -139,40 +142,80 @@ Authenticated requests send `Authorization: Bearer <token>`.
 
 ## Getting started
 
-### Prerequisites
+There are two ways to run Rapidflow locally:
 
-- Node.js 18+ and [pnpm](https://pnpm.io)
-- PostgreSQL
-- Apache Kafka (default `localhost:9092`, configurable with `KAFKA_BROKERS`)
+- **Option A: everything in Docker.** One command, nothing to install except Docker. Best for trying the project.
+- **Option B: develop with pnpm.** Postgres and Kafka run in Docker, the code runs on your machine. Best for working on the code.
 
-### 1. Start Kafka and create the topic
+### Option A: run everything in Docker
+
+**Prerequisites:** Git and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-# Example using Docker
-docker run -d -p 9092:9092 --name kafka apache/kafka:latest
-docker exec -it kafka /opt/kafka/bin/kafka-topics.sh \
-  --create --topic zap-events --bootstrap-server localhost:9092
+git clone https://github.com/CodeAnk2829/Rapidflow.git
+cd Rapidflow
+cp .env.example .env          # the defaults work as-is for local use
+docker compose up --build
 ```
 
-### 2. Configure environment variables
+The first run takes a few minutes to download base images and install dependencies; later runs are mostly cached. Add `-d` to run in the background.
 
-Every app and `packages/db` has a `.env.example`. Copy each one to `.env` (`.env.local` for the frontend) and fill in real values:
+Containers start in this order:
+
+1. `postgres` and `kafka` start and wait until healthy.
+2. `migrate` applies database migrations and seeds the trigger/action catalog, then exits.
+3. `create-topics` creates the `zap-events` Kafka topic, then exits.
+4. `primary-backend`, `hooks`, `processor`, `worker`, and `frontend` start.
+
+Check the status with `docker compose ps -a`. `migrate` and `create-topics` should show `Exited (0)`; everything else should be `Up`.
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:3000 |
+| API (`primary-backend`) | http://localhost:8080 |
+| Webhooks (`hooks`) | http://localhost:5001 |
+| Postgres | `localhost:5432` |
+| Kafka | `localhost:9092` |
+
+Useful commands:
+
+```bash
+docker compose logs -f processor worker   # follow logs of specific services
+docker compose down                       # stop everything (keeps data)
+docker compose down -v                    # stop and wipe the database and Kafka data
+```
+
+If a port is already in use, stop whatever is using it, or change `POSTGRES_PORT` / `KAFKA_PORT` in `.env`.
+
+### Option B: develop with pnpm
+
+**Prerequisites:** Node.js 18+, [pnpm](https://pnpm.io), and Docker.
+
+**1. Start only Postgres and Kafka in Docker:**
+
+```bash
+cp .env.example .env
+docker compose up -d postgres kafka create-topics
+```
+
+**2. Configure environment variables.** Every app and `packages/db` has a `.env.example`. Copy each one to `.env` (`.env.local` for the frontend). The defaults point at the Docker containers above.
 
 | Location | Variables |
 |---|---|
-| `packages/db/.env` | `DATABASE_URL` (used by the Prisma CLI) |
-| `apps/primary-backend/.env` | `DATABASE_URL`, `JWT_SECRET` |
+| `packages/db/.env` | `DATABASE_URL` (used by the Prisma CLI and the seed script) |
+| `apps/primary-backend/.env` | `DATABASE_URL`, `JWT_SECRET` (required), `CORS_ORIGIN` |
 | `apps/hooks/.env` | `DATABASE_URL` |
-| `apps/processor/.env` | `DATABASE_URL`, `KAFKA_BROKERS` |
+| `apps/processor/.env` | `DATABASE_URL`, `KAFKA_BROKERS`, `OUTBOX_POLL_INTERVAL_MS` (optional) |
 | `apps/worker/.env` | `KAFKA_BROKERS` |
 | `apps/frontend/.env.local` | `NEXT_PUBLIC_URL` |
 
-### 3. Install, migrate, build, and run
+**3. Install, migrate, seed, build, and run:**
 
 ```bash
 pnpm install          # installs every workspace
 pnpm db:deploy        # applies migrations from packages/db
 pnpm build            # builds packages first, then all apps
+pnpm db:seed          # adds the Webhooks trigger and Email/Solana actions
 
 pnpm start:backend    # API server
 pnpm start:hooks      # webhook service
@@ -181,11 +224,11 @@ pnpm start:worker     # worker
 pnpm dev:frontend     # frontend (http://localhost:3000)
 ```
 
-To change the schema, edit `packages/db/prisma/schema.prisma` and run `pnpm db:migrate`.
+To change the schema, edit `packages/db/prisma/schema.prisma` and run `pnpm db:migrate`. To add a trigger or action to the catalog, add it to `packages/db/src/seed.ts` and run `pnpm db:seed` again (it is safe to re-run).
 
-Seed the `AvailableTriggers` and `AvailableActions` tables (for example a `Webhook` trigger and `Email` / `Slack` actions) so they appear in the editor.
+### Fire a test webhook
 
-### 4. Fire a test webhook
+Sign up at http://localhost:3000 and create a zap. Get your `userId` and the zap's `id` from `GET http://localhost:8080/api/v1/zap` (with your token), then:
 
 ```bash
 curl -X POST http://localhost:5001/hooks/catch/<userId>/<zapId> \
@@ -193,7 +236,74 @@ curl -X POST http://localhost:5001/hooks/catch/<userId>/<zapId> \
   -d '{"comment": "hello from a webhook"}'
 ```
 
-You should see the processor relay the run and the worker log the event.
+You should see the processor relay the run and the worker log the event (`docker compose logs -f processor worker` in Option A).
+
+---
+
+## Deploying to production (single server, e.g. AWS EC2)
+
+The backend runs on one server with Docker Compose; the frontend is deployed separately (e.g. on Vercel).
+
+`docker-compose.prod.yml` is layered on top of `docker-compose.yml` and:
+
+- adds **Caddy** as the only container reachable from the internet (ports 80/443), with automatic HTTPS certificates;
+- removes every other published port, so Postgres, Kafka, and the services are reachable only inside Docker;
+- skips the `frontend` container;
+- refuses to start unless real secrets and domains are set in `.env`.
+
+```
+Browser ──▶ Vercel (frontend)
+        ──▶ https://API_DOMAIN   ──▶ Caddy ──▶ primary-backend ──▶ postgres
+External app ──▶ https://HOOKS_DOMAIN ──▶ Caddy ──▶ hooks ──▶ postgres
+                                         processor ──▶ kafka ──▶ worker
+```
+
+**1. Prepare the server**
+
+- Launch an instance with at least 2 GB RAM (e.g. `t3.small`, Ubuntu). For burstable instances, set CPU credits to **Standard** to avoid surprise charges.
+- Attach a static public IP (Elastic IP on AWS).
+- Firewall / security group: allow `22` from your IP only, and `80` and `443` from anywhere. Do not open `5432` or `9092`.
+- Create two DNS `A` records pointing at the server IP, for example `api.example.com` and `hooks.example.com`.
+- Install Docker and the Compose plugin, then clone the repository.
+
+**2. Create `.env` on the server** (never commit it):
+
+```bash
+cp .env.example .env
+```
+
+Then set at least:
+
+| Variable | Value |
+|---|---|
+| `POSTGRES_PASSWORD` | Long random value, letters and digits only (`openssl rand -hex 24`) |
+| `JWT_SECRET` | `openssl rand -hex 32` |
+| `CORS_ORIGIN` | Your frontend URL, e.g. `https://rapidflow.vercel.app` |
+| `API_DOMAIN` | e.g. `api.example.com` |
+| `HOOKS_DOMAIN` | e.g. `hooks.example.com` |
+
+**3. Start the stack**
+
+```bash
+./scripts/prod.sh up -d --build
+```
+
+`scripts/prod.sh` is a shortcut for `docker compose -f docker-compose.yml -f docker-compose.prod.yml`, so any Compose command works with it:
+
+```bash
+./scripts/prod.sh ps               # status
+./scripts/prod.sh logs -f worker   # logs
+```
+
+**4. Point the frontend at the API.** In your frontend host (e.g. Vercel, root directory `apps/frontend`), set `NEXT_PUBLIC_URL=https://api.example.com` and redeploy.
+
+**Updating:** `git pull && ./scripts/prod.sh up -d --build`. Only changed images are rebuilt, and `migrate` applies any new migrations automatically.
+
+**Backups:** the database lives in the `pgdata` Docker volume. Back it up regularly, for example with a nightly cron job:
+
+```bash
+./scripts/prod.sh exec -T postgres pg_dump -U postgres rapidflow > backup-$(date +%F).sql
+```
 
 ---
 
@@ -220,7 +330,7 @@ Rapidflow is under active development.
 - [ ] Per-action metadata (recipient, message templates using trigger payload)
 - [ ] Zap run history and status in the dashboard
 - [x] Shared Prisma schema package across services
-- [ ] Docker Compose for one-command local setup
+- [x] Docker Compose for one-command local setup and single-server deployment
 
 ---
 
