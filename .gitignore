@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# build output
+dist/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env files (example files are committed)
+.env
+.env.*
+!.env.example
+
+# secrets / keys
+*.pem
+
+# logs & OS junk
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+
+# local tooling
+.vercel/
+.claude/
+.cph/
+.impeccable/config.local.json
+graphify-out/
